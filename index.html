@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flow Builder – Intelligent Retry UX Design</title>
+
+  <!-- Salesforce Lightning Design System (SLDS) -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/design-system/2.26.2/styles/salesforce-lightning-design-system.min.css"
+    crossorigin="anonymous"
+  />
+
+  <style>
+    /* ─── Page shell ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Salesforce Sans', Arial, sans-serif;
+      background: #f3f3f3;
+      min-height: 100vh;
+    }
+
+    /* ─── Top navigation bar ────────────────────────────────── */
+    .fb-topbar {
+      background: #16325c;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      height: 48px;
+      padding: 0 12px;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 6px rgba(0,0,0,.35);
+    }
+    .fb-topbar .back-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+    }
+    .fb-topbar .back-btn:hover { background: rgba(255,255,255,.15); }
+    .fb-topbar .title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+    .fb-topbar .flow-name {
+      font-size: 13px;
+      color: #c9d3e0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .fb-topbar .spacer { flex: 1; }
+    .fb-topbar .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .fb-topbar .status-badge {
+      background: #4a5568;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 3px;
+      letter-spacing: .5px;
+    }
+    .fb-topbar button.btn-ghost {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,.35);
+      color: #fff;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .fb-topbar button.btn-ghost:hover { background: rgba(255,255,255,.12); }
+    .fb-topbar button.btn-primary {
+      background: #0070d2;
+      border: none;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .fb-topbar button.btn-primary:hover { background: #005fb2; }
+
+    /* ─── Sub-toolbar (auto-layout etc.) ───────────────────── */
+    .fb-subtoolbar {
+      background: #fff;
+      border-bottom: 1px solid #dddbda;
+      display: flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 12px;
+      gap: 4px;
+    }
+    .fb-subtoolbar .icon-btn {
+      background: none;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #514f4d;
+    }
+    .fb-subtoolbar .icon-btn:hover { background: #f3f2f2; }
+    .fb-subtoolbar .dropdown-btn {
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #514f4d;
+      background: #fff;
+    }
+
+    /* ─── Main layout ────────────────────────────────────────── */
+    .fb-layout {
+      display: flex;
+      height: calc(100vh - 84px);
+      overflow: hidden;
+    }
+
+    /* ─── Canvas ─────────────────────────────────────────────── */
+    .fb-canvas {
+      flex: 1;
+      background: #f8f7f6;
+      overflow: auto;
+      position: relative;
+      /* subtle dot grid */
+      background-image: radial-gradient(circle, #c8c6c0 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .canvas-inner {
+      min-width: 860px;
+      min-height: 870px;
+      position: relative;
+      padding: 40px;
+    }
+
+    /* ─── Flow nodes ─────────────────────────────────────────── */
+    .flow-node {
+      position: absolute;
+      background: #fff;
+      border: 1px solid #dddbda;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      min-width: 160px;
+      max-width: 190px;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+      transition: box-shadow .15s;
+    }
+    .flow-node:hover { box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+    .flow-node.selected {
+      border: 2px solid #0070d2;
+      box-shadow: 0 0 0 3px rgba(0,112,210,.18);
+    }
+    .flow-node .node-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .flow-node .node-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+    .icon-update   { background: #e8f4ff; color: #0070d2; }
+    .icon-get      { background: #fff0e3; color: #e66e00; }
+    .icon-action   { background: #f3e6ff; color: #7b3fd4; }
+    .icon-decision { background: #fffbea; color: #b39000; }
+    .icon-end      { background: #fde8e8; color: #c23934; }
+    .icon-start    { background: #d4edda; color: #2e7d32; }
+    .node-label { font-weight: 700; font-size: 11px; color: #181818; }
+    .node-sublabel { font-size: 10px; color: #706e6b; margin-top: 1px; }
+
+    /* connector lines (SVG overlay) */
+    .connector-svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .connector-line {
+      stroke: #a8a29e;
+      stroke-width: 1.5;
+      fill: none;
+      stroke-dasharray: none;
+    }
+    .branch-label {
+      position: absolute;
+      font-size: 10px;
+      color: #706e6b;
+      background: #f8f7f6;
+      padding: 0 3px;
+    }
+
+    /* ─── Property Panel ─────────────────────────────────────── */
+    .fb-panel {
+      width: 480px;
+      background: #fff;
+      border-left: 1px solid #dddbda;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 0;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #181818;
+    }
+    .panel-close {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #706e6b;
+      font-size: 18px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .panel-close:hover { background: #f3f2f2; }
+    .panel-tabs {
+      display: flex;
+      border-bottom: 1px solid #dddbda;
+      margin-top: 8px;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .panel-tab {
+      font-size: 13px;
+      padding: 8px 0;
+      margin-right: 20px;
+      cursor: pointer;
+      color: #706e6b;
+      border-bottom: 2px solid transparent;
+      font-weight: 600;
+    }
+    .panel-tab.active {
+      color: #0070d2;
+      border-bottom-color: #0070d2;
+    }
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    /* ─── Form elements ──────────────────────────────────────── */
+    .form-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .form-col { flex: 1; }
+    .form-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #3e3e3c;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .form-label span.required { color: #c23934; }
+    .form-input {
+      width: 100%;
+      height: 32px;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 0 10px;
+      font-size: 13px;
+      color: #181818;
+    }
+    .form-input:focus { outline: none; border-color: #0070d2; box-shadow: 0 0 0 2px rgba(0,112,210,.2); }
+    .form-textarea {
+      width: 100%;
+      height: 56px;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: #181818;
+      resize: none;
+    }
+    .form-textarea:focus { outline: none; border-color: #0070d2; box-shadow: 0 0 0 2px rgba(0,112,210,.2); }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #181818;
+      margin: 16px 0 8px;
+    }
+    .section-divider {
+      border: none;
+      border-top: 1px solid #e5e5e5;
+      margin: 16px 0;
+    }
+
+    /* radio group */
+    .radio-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .radio-option { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+    .radio-option input[type=radio] { margin-top: 2px; accent-color: #0070d2; }
+    .radio-option label { font-size: 12px; color: #3e3e3c; cursor: pointer; }
+
+    /* pill token input */
+    .pill-input-wrap {
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+    }
+    .pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #e8f4ff;
+      border: 1px solid #b0d4f1;
+      border-radius: 12px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: #0070d2;
+    }
+    .pill button { background: none; border: none; cursor: pointer; color: #0070d2; font-size: 12px; padding: 0; line-height: 1; }
+
+    /* helper text */
+    .helper-text { font-size: 11px; color: #706e6b; margin-top: 4px; line-height: 1.4; }
+
+    /* field-value row */
+    .field-value-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .field-value-input {
+      flex: 1;
+      height: 30px;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+    .fv-arrow { color: #706e6b; flex-shrink: 0; }
+    .fv-value-wrap { flex: 1.2; display: flex; align-items: center; gap: 4px; }
+    .fv-value-input {
+      flex: 1;
+      height: 30px;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+    .fv-search-btn {
+      background: none;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      width: 28px;
+      height: 30px;
+      cursor: pointer;
+      color: #706e6b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .add-field-btn {
+      background: none;
+      border: none;
+      color: #0070d2;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .add-field-btn:hover { text-decoration: underline; }
+
+    /* select */
+    .form-select {
+      width: 100%;
+      height: 32px;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: #3e3e3c;
+      background: #fff;
+    }
+
+    /* ─── ★ INTELLIGENT RETRY TOGGLE ───────────────────────── */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .toggle-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #3e3e3c;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Tooltip */
+    .tooltip-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .tooltip-icon {
+      width: 14px;
+      height: 14px;
+      background: #706e6b;
+      color: #fff;
+      border-radius: 50%;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .tooltip-bubble {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #16325c;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 400;
+      line-height: 1.5;
+      padding: 8px 10px;
+      border-radius: 4px;
+      width: 240px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      z-index: 200;
+      pointer-events: none;
+    }
+    .tooltip-bubble::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #16325c;
+    }
+    .tooltip-wrap:hover .tooltip-bubble { display: block; }
+
+    /* SLDS-style toggle switch */
+    .slds-toggle {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .slds-toggle input { opacity: 0; width: 0; height: 0; }
+    .slds-toggle-track {
+      position: absolute;
+      inset: 0;
+      background: #dddbda;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .slds-toggle input:checked + .slds-toggle-track { background: #0070d2; }
+    .slds-toggle-thumb {
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform .2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,.3);
+      pointer-events: none;
+    }
+    .slds-toggle input:checked ~ .slds-toggle-thumb { transform: translateX(20px); }
+
+    /* ─── Bottom bar ─────────────────────────────────────────── */
+    .fb-bottombar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      display: flex;
+      gap: 6px;
+      z-index: 5;
+    }
+    .zoom-btn {
+      background: #fff;
+      border: 1px solid #dddbda;
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      color: #514f4d;
+    }
+    .zoom-btn:hover { background: #f3f2f2; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- TOP BAR                                                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="fb-topbar">
+  <button class="back-btn" title="Back">
+    ←
+  </button>
+  <span class="title">Flow Builder</span>
+  <svg width="1" height="24" style="border-left:1px solid rgba(255,255,255,.25)"></svg>
+  <span class="flow-name">
+    📄 Case After Save Support Update – V9 &nbsp;▾
+  </span>
+  <div class="spacer"></div>
+  <div class="toolbar-group">
+    <span style="font-size:11px;color:#c9d3e0;">Last saved on 5/7/2026, 9:36 PM</span>
+    <span class="status-badge">Inactive</span>
+    <button class="btn-ghost">Run</button>
+    <button class="btn-ghost">Debug</button>
+    <button class="btn-ghost">View Tests</button>
+    <button class="btn-ghost">Save As New Version</button>
+    <button class="btn-ghost">Save</button>
+    <button class="btn-primary">Activate</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SUB TOOLBAR                                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="fb-subtoolbar">
+  <button class="icon-btn" title="Undo">↩</button>
+  <button class="icon-btn" title="Redo">↪</button>
+  <button class="icon-btn" title="Settings">⚙</button>
+  <div class="dropdown-btn">Auto-Layout ▾</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- MAIN LAYOUT                                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="fb-layout">
+
+  <!-- ── CANVAS ──────────────────────────────────────────────── -->
+  <div class="fb-canvas" id="canvas">
+    <div class="canvas-inner" id="canvasInner">
+
+      <!--
+        ═══════════════════════════════════════════════════════
+          CANVAS COORDINATE SYSTEM  (all px, origin = canvas-inner top-left)
+
+          Node width  = 175px   Node approx height ≈ 44px (simple) / 100px (start)
+          Horizontal centres:
+            Left-branch col  (Customer)  : x=115  node left=28
+            Centre col       (Partner)   : x=310  node left=222
+            Right-branch col (Prospect)  : x=505  node left=418
+            Far-right col    (1-min)     : x=680  node left=592
+
+          Vertical rows (top of node):
+            R0  Start card          : top=30
+            R1  Get Account Info L  : top=220
+            R2  Get Contact info    : top=300
+            R3  Transform           : top=380
+            R4  Decision            : top=460
+            R5  Branch nodes        : top=570
+            R6  Prospect End        : top=650
+            R7  Escalation tag      : top=660
+            R8  Final End           : top=750
+            R1r Get Account Info R  : top=220
+            R2r Right End           : top=300
+        ═══════════════════════════════════════════════════════
+      -->
+
+      <!--
+        Key x midpoints for SVG lines:
+          Left-branch  mid = 115
+          Centre  mid      = 310
+          Prospect mid     = 505
+          Far-right mid    = 680
+      -->
+
+      <svg class="connector-svg">
+
+        <!-- ── START → fork horizontal bar ── -->
+        <!-- Start bottom-centre → down to fork y=190 -->
+        <line class="connector-line" x1="310" y1="130" x2="310" y2="190"/>
+        <!-- Horizontal bar: left-branch(115) ↔ far-right(680) -->
+        <line class="connector-line" x1="115" y1="190" x2="680" y2="190"/>
+        <!-- Verticals down to branch-label zone -->
+        <line class="connector-line" x1="115" y1="190" x2="115" y2="215"/>
+        <line class="connector-line" x1="310" y1="190" x2="310" y2="215"/>
+        <line class="connector-line" x1="680" y1="190" x2="680" y2="215"/>
+
+        <!-- ── LEFT / CENTRE BRANCH (share same column until Decision) ── -->
+        <!-- Get Account Info L bottom → Get Contact info top -->
+        <line class="connector-line" x1="310" y1="264" x2="310" y2="300"/>
+        <!-- Get Contact info bottom → Transform top -->
+        <line class="connector-line" x1="310" y1="344" x2="310" y2="380"/>
+        <!-- Transform bottom → Decision top -->
+        <line class="connector-line" x1="310" y1="424" x2="310" y2="460"/>
+
+        <!-- ── DECISION → three branches ── -->
+        <!-- Decision bottom-centre → down to fan-out bar y=540 -->
+        <line class="connector-line" x1="310" y1="504" x2="310" y2="540"/>
+        <!-- Fan-out horizontal: Customer(115) ↔ Prospect(505) -->
+        <line class="connector-line" x1="115" y1="540" x2="505" y2="540"/>
+        <!-- Verticals to branch nodes -->
+        <line class="connector-line" x1="115" y1="540" x2="115" y2="565"/>
+        <line class="connector-line" x1="310" y1="540" x2="310" y2="565"/>
+        <line class="connector-line" x1="505" y1="540" x2="505" y2="565"/>
+
+        <!-- ── CUSTOMER + PARTNER → merge → Escalation ── -->
+        <!-- Customer bottom → merge bar y=650 -->
+        <line class="connector-line" x1="115" y1="609" x2="115" y2="650"/>
+        <!-- Partner bottom → merge bar y=650 -->
+        <line class="connector-line" x1="310" y1="609" x2="310" y2="650"/>
+        <!-- Merge horizontal -->
+        <line class="connector-line" x1="115" y1="650" x2="310" y2="650"/>
+        <!-- Merge midpoint → Escalation tag top -->
+        <line class="connector-line" x1="212" y1="650" x2="212" y2="660"/>
+
+        <!-- ── PROSPECT → End ── -->
+        <line class="connector-line" x1="505" y1="609" x2="505" y2="650"/>
+        <!-- End node centred at x=505 -->
+
+        <!-- ── ESCALATION → Final End ── -->
+        <line class="connector-line" x1="212" y1="704" x2="212" y2="750"/>
+
+        <!-- ── FAR-RIGHT: Get Account Info → End ── -->
+        <line class="connector-line" x1="680" y1="264" x2="680" y2="300"/>
+
+      </svg>
+
+      <!-- ── START NODE (wide) ── left=222 so centre=310, top=30 -->
+      <div class="flow-node" style="left:222px;top:30px;max-width:180px;min-width:180px;">
+        <div class="node-header">
+          <div class="node-icon icon-start">▶</div>
+          <div>
+            <div class="node-label">Record-Triggered Flow</div>
+            <div class="node-sublabel">Start</div>
+          </div>
+        </div>
+        <div style="font-size:10px;color:#514f4d;margin-top:4px;line-height:1.5;">
+          Object: <strong>Case</strong> &nbsp;<a style="color:#0070d2;">Edit</a><br/>
+          Trigger: A record is created or updated<br/>
+          Conditions: 2<br/>
+          Optimize for: Actions and Related Rec...<br/>
+          Scheduled Paths: 2 &nbsp;<a style="color:#0070d2;">Edit</a>
+        </div>
+        <a style="color:#0070d2;font-size:10px;margin-top:4px;display:block;">🔗 Open Flow Trigger Explorer for Case</a>
+      </div>
+
+      <!-- ── BRANCH LABELS (below fork bar at y=190) ── -->
+      <div class="branch-label" style="left:45px;top:196px;">Run Immediately</div>
+      <div class="branch-label" style="left:630px;top:196px;">One minute mark</div>
+
+      <!-- ── CENTRE COL: Get Account Info ── left=222, top=220 -->
+      <div class="flow-node" style="left:222px;top:220px;">
+        <div class="node-header">
+          <div class="node-icon icon-get">⊞</div>
+          <div>
+            <div class="node-label">Get Account Info</div>
+            <div class="node-sublabel">Get Records from Salesforce CRM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CENTRE COL: Get Contact info ── top=300 -->
+      <div class="flow-node" style="left:222px;top:300px;">
+        <div class="node-header">
+          <div class="node-icon icon-get">⊞</div>
+          <div>
+            <div class="node-label">Get Contact info</div>
+            <div class="node-sublabel">Get Records from Salesforce CRM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CENTRE COL: Transform ── top=380 -->
+      <div class="flow-node" style="left:222px;top:380px;">
+        <div class="node-header">
+          <div class="node-icon icon-decision" style="background:#fff3cd;color:#856404;">⇄</div>
+          <div>
+            <div class="node-label">Transform Incoming Account</div>
+            <div class="node-sublabel">Transform</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CENTRE COL: Decision ── top=460 -->
+      <div class="flow-node" style="left:222px;top:460px;">
+        <div class="node-header">
+          <div class="node-icon icon-decision">⬡</div>
+          <div>
+            <div class="node-label">What is Account Relationshi...</div>
+            <div class="node-sublabel">Decision</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── DECISION BRANCH LABELS ── -->
+      <div class="branch-label" style="left:62px;top:546px;">Customer</div>
+      <div class="branch-label" style="left:263px;top:546px;">Partner</div>
+      <div class="branch-label" style="left:458px;top:546px;">Prospect</div>
+
+      <!-- ── CUSTOMER: Update Contact support status ── left=28, top=565 -->
+      <div class="flow-node" style="left:28px;top:565px;">
+        <div class="node-header">
+          <div class="node-icon icon-update">✎</div>
+          <div>
+            <div class="node-label">Update Contact support status</div>
+            <div class="node-sublabel">Update Records</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PARTNER: Update Account support status (SELECTED) ── left=222, top=565 -->
+      <div class="flow-node selected" style="left:222px;top:565px;">
+        <div class="node-header">
+          <div class="node-icon icon-update">✎</div>
+          <div>
+            <div class="node-label">Update Account support st...</div>
+            <div class="node-sublabel">Update Records</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PROSPECT: Update Account Chatter feed ── left=418, top=565 -->
+      <div class="flow-node" style="left:418px;top:565px;">
+        <div class="node-header">
+          <div class="node-icon icon-action">⚡</div>
+          <div>
+            <div class="node-label">Update Account Chatter feed</div>
+            <div class="node-sublabel">Action</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PROSPECT: End ── centred at x=505, top=650 -->
+      <div class="flow-node" style="left:467px;top:650px;max-width:76px;min-width:76px;text-align:center;">
+        <div class="node-header" style="justify-content:center;">
+          <div class="node-icon icon-end" style="width:26px;height:26px;border-radius:50%;">⏹</div>
+        </div>
+        <div class="node-sublabel" style="text-align:center;">End</div>
+      </div>
+
+      <!-- ── ESCALATION TAG ── centred at x=212, top=660 -->
+      <div class="flow-node" style="left:124px;top:660px;">
+        <div class="node-header">
+          <div class="node-icon icon-action">⚡</div>
+          <div>
+            <div class="node-label">Escalation tag</div>
+            <div class="node-sublabel">Action</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── FINAL END ── centred at x=212, top=750 -->
+      <div class="flow-node" style="left:174px;top:750px;max-width:76px;min-width:76px;text-align:center;">
+        <div class="node-header" style="justify-content:center;">
+          <div class="node-icon icon-end" style="width:26px;height:26px;border-radius:50%;">⏹</div>
+        </div>
+        <div class="node-sublabel" style="text-align:center;">End</div>
+      </div>
+
+      <!-- ── FAR-RIGHT: Get Account Info ── left=592, top=220 -->
+      <div class="flow-node" style="left:592px;top:220px;">
+        <div class="node-header">
+          <div class="node-icon icon-get">⊞</div>
+          <div>
+            <div class="node-label">Get Account Info</div>
+            <div class="node-sublabel">Get Records from Salesforce CRM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── FAR-RIGHT: End ── centred at x=680, top=300 -->
+      <div class="flow-node" style="left:642px;top:300px;max-width:76px;min-width:76px;text-align:center;">
+        <div class="node-header" style="justify-content:center;">
+          <div class="node-icon icon-end" style="width:26px;height:26px;border-radius:50%;">⏹</div>
+        </div>
+        <div class="node-sublabel" style="text-align:center;">End</div>
+      </div>
+
+      <!-- Bottom zoom bar -->
+      <div class="fb-bottombar">
+        <button class="zoom-btn">−</button>
+        <button class="zoom-btn">+</button>
+        <button class="zoom-btn">⊡</button>
+        <button class="zoom-btn">≡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PROPERTY PANEL ─────────────────────────────────────── -->
+  <div class="fb-panel">
+    <div class="panel-header">
+      <span class="panel-title">Update Records</span>
+      <button class="panel-close" title="Close">✕</button>
+    </div>
+    <div class="panel-tabs">
+      <div class="panel-tab active">Properties</div>
+      <div class="panel-tab">Analytics</div>
+    </div>
+    <div class="panel-body">
+
+      <!-- Label + API Name -->
+      <div class="form-row">
+        <div class="form-col">
+          <label class="form-label"><span class="required">* </span>Label</label>
+          <input class="form-input" type="text" value="Update Account support status" />
+        </div>
+        <div class="form-col">
+          <label class="form-label">
+            * API Name
+            <span title="The unique API name for this element" style="color:#706e6b;cursor:help;"> ⓘ</span>
+          </label>
+          <input class="form-input" type="text" value="Update_Contact" />
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div style="margin-bottom:14px;">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" placeholder="Add a description…"></textarea>
+      </div>
+
+      <hr class="section-divider" style="margin:8px 0 12px;" />
+
+      <!-- How to find records -->
+      <div class="section-title">* How to Find Records to Update and Set Their Values</div>
+      <div class="radio-group">
+        <div class="radio-option">
+          <input type="radio" name="findRecords" id="r1" />
+          <label for="r1">Use the case record that triggered the flow</label>
+        </div>
+        <div class="radio-option">
+          <input type="radio" name="findRecords" id="r2" checked />
+          <label for="r2">Update records related to the case record that triggered the flow</label>
+        </div>
+        <div class="radio-option">
+          <input type="radio" name="findRecords" id="r3" />
+          <label for="r3">Use the IDs and all field values from a record or record collection</label>
+        </div>
+        <div class="radio-option">
+          <input type="radio" name="findRecords" id="r4" />
+          <label for="r4">Specify conditions to identify records, and set fields individually</label>
+        </div>
+      </div>
+
+      <!-- Select Related Records -->
+      <div class="section-title">Select Related Records</div>
+      <div style="margin-bottom:10px;">
+        <label class="form-label"><span class="required">* </span>Records Related to Case</label>
+        <div class="pill-input-wrap">
+          <span style="color:#706e6b;font-size:13px;">📋</span>
+          <div class="pill">
+            Triggering Case &gt; Contact ID
+            <button title="Remove">×</button>
+          </div>
+        </div>
+        <div class="helper-text">
+          Multiple Contact records can be related to the Case triggering record. If there are no filter conditions, all related records are updated.
+        </div>
+      </div>
+
+      <!-- ★ INTELLIGENT RETRY TOGGLE — above Set Filter Conditions -->
+      <div class="toggle-row">
+        <label class="toggle-label" for="retryToggle">
+          Enable Intelligent Retry
+          <span class="tooltip-wrap">
+            <span class="tooltip-icon">i</span>
+            <span class="tooltip-bubble">
+              Prevent UNABLE_TO_LOCK_ROW errors by retrying this DML operation asynchronously when the database row is temporarily locked by another process.
+            </span>
+          </span>
+        </label>
+        <label class="slds-toggle">
+          <input type="checkbox" id="retryToggle" />
+          <span class="slds-toggle-track"></span>
+          <span class="slds-toggle-thumb"></span>
+        </label>
+      </div>
+
+      <!-- Set Filter Conditions -->
+      <div class="section-title">Set Filter Conditions</div>
+      <div style="margin-bottom:4px;">
+        <label class="form-label">Condition Requirements to Update Record</label>
+        <select class="form-select">
+          <option selected>None—Update All Related Recor...</option>
+          <option>All Conditions Are Met (AND)</option>
+          <option>Any Condition Is Met (OR)</option>
+        </select>
+      </div>
+
+      <hr class="section-divider" style="margin-top:14px;" />
+
+      <!-- Set Field Values -->
+      <div class="section-title">Set Field Values for the Contact Records</div>
+      <div class="field-value-row">
+        <div style="flex:1;position:relative;">
+          <div class="pill-input-wrap">
+            <span style="font-size:11px;color:#706e6b;">Aₐ</span>
+            <div class="pill">Contact Description <button>×</button></div>
+          </div>
+        </div>
+        <div class="fv-arrow">←</div>
+        <div class="fv-value-wrap">
+          <input class="fv-value-input" type="text" value="Customer has open cases" />
+          <button class="fv-search-btn" title="Search">🔍</button>
+          <button class="fv-search-btn" title="Delete" style="color:#c23934;">🗑</button>
+        </div>
+      </div>
+      <button class="add-field-btn">＋ Add Field</button>
+
+    </div><!-- /panel-body -->
+  </div><!-- /fb-panel -->
+</div><!-- /fb-layout -->
+
+<script>
+  // Toggle is self-contained via CSS — no JS needed.
+</script>
+</body>
+</html>
